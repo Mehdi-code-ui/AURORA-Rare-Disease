@@ -1,0 +1,11 @@
+# Fichiers binaires : jamais de conversion de fin de ligne
+*.pdf binary
+*.png binary
+*.gz binary
+*.zip binary
+# Scripts shell : toujours LF (executes sous WSL/Linux)
+*.sh text eol=lf
+# Code fige : toujours LF, pour que les SHA-256 de CODE_GELE.txt restent valables apres un clone sous Windows
+*.py text eol=lf
+*.html text eol=lf
+requirements.txt text eol=lf

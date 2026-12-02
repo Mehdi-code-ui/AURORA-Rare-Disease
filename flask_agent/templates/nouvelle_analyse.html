@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle analyse — AURORA{% endblock %}
+{% block content %}
+<div class="container" style="max-width:800px">
+  <div style="margin-bottom:28px;padding-top:8px">
+    <a href="/" style="color:var(--text2);font-size:12px;text-decoration:none">← Dashboard</a>
+    <h1 style="font-size:20px;font-weight:600;margin-top:8px">Nouvelle analyse</h1>
+  </div>
+
+  <!-- Sélection mode -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Mode d'entrée</div>
+    <div style="display:flex;gap:12px">
+      <label style="flex:1;cursor:pointer">
+        <input type="radio" name="mode_select" value="formulaire" id="r-formulaire" checked style="display:none">
+        <div class="mode-btn" id="btn-formulaire" onclick="setMode('formulaire')"
+          style="border:1px solid var(--accent);border-radius:8px;padding:14px;background:rgba(59,130,246,0.08)">
+          <div style="font-weight:500;margin-bottom:4px;color:var(--accent)">📝 Formulaire manuel</div>
+          <div style="color:var(--text2);font-size:12px">Saisie des codes HPO, VCF, infos patient</div>
+        </div>
+      </label>
+      <label style="flex:1;cursor:pointer">
+        <input type="radio" name="mode_select" value="auto" id="r-auto" style="display:none">
+        <div class="mode-btn" id="btn-auto" onclick="setMode('auto')"
+          style="border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div style="font-weight:500;margin-bottom:4px">📂 Fichiers existants</div>
+          <div style="color:var(--text2);font-size:12px">Lecture de patient.json + VCF depuis le disque</div>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <!-- FORMULAIRE MANUEL -->
+  <div id="section-formulaire">
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title">Informations patient</div>
+      <div style="color:var(--text2);font-size:12px;margin-bottom:14px;line-height:1.5">
+        Aucun gène suspect, diagnostic ni génotype n'est demandé : les candidats sont proposés par les
+        outils et le génotype de chaque candidat est lu dans le VCF.
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Nom du patient</label>
+          <input type="text" id="nom_patient" placeholder="Ex: Patient_BRCA2_001">
+        </div>
+        <div class="form-group">
+          <label>Âge</label>
+          <input type="text" id="age" placeholder="Ex: 32 ans">
+        </div>
+        <div class="form-group">
+          <label>Sexe</label>
+          <select id="sex">
+            <option value="UNKNOWN">Non spécifié</option>
+            <option value="FEMALE">Féminin</option>
+            <option value="MALE">Masculin</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Origine</label>
+        <input type="text" id="origine" placeholder="Ex: Algérienne, Nord-Africaine...">
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title">Phénotype HPO</div>
+      <div class="form-group">
+        <label>Codes HPO (séparés par virgule, point-virgule ou retour à la ligne)</label>
+        <div style="color:var(--text2);font-size:11px;margin-bottom:6px">Chaque code est vérifié dans l'ontologie HPO officielle (version figée) : les codes inexistants, obsolètes sans remplacement ou non phénotypiques sont rejetés et signalés dans le rapport.</div>
+        <textarea id="hpos" rows="4" placeholder="HP:0003002&#10;HP:0100615&#10;HP:0001252"></textarea>
+      </div>
+      <div id="hpo-preview" style="display:none;margin-top:8px">
+        <div style="font-size:11px;color:var(--text2);margin-bottom:6px">Codes détectés :</div>
+        <div id="hpo-tags" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-title">Fichier VCF</div>
+      <div class="form-group">
+        <label>Chemin vers le fichier VCF (hg38)</label>
+        <input type="text" id="vcf_path" value="C:\agent_variants\donnees\patient_multi_sorted.vcf">
+      </div>
+      <div style="color:var(--text2);font-size:11px">
+        VCF complet du patient, aligné sur GRCh38/hg38.
+      </div>
+    </div>
+  </div>
+
+  <!-- MODE AUTO -->
+  <div id="section-auto" style="display:none">
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-title">Chemins fichiers</div>
+      <div class="form-group">
+        <label>Chemin patient.json</label>
+        <input type="text" id="json_path" value="C:\agent_variants\donnees\patient.json">
+      </div>
+      <div class="form-group">
+        <label>Chemin VCF (hg38)</label>
+        <input type="text" id="vcf_path_auto" value="C:\agent_variants\donnees\patient_multi_sorted.vcf">
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;font-size:12px;color:var(--text2)">
+        ℹ️ Le pipeline lit dans le JSON les codes HPO (ou une description clinique), le sexe, l'âge et l'origine. Les champs « gene », « variant_hgvs » et « zygosity » éventuels sont ignorés.
+      </div>
+    </div>
+  </div>
+
+  <!-- Bouton lancer -->
+  <div style="display:flex;gap:12px;align-items:center">
+    <button class="btn btn-primary" id="btn-lancer" onclick="lancerAnalyse()" style="font-size:14px;padding:12px 28px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/>
+      </svg>
+      Lancer l'analyse
+    </button>
+    <a href="/" class="btn btn-ghost">Annuler</a>
+    <div id="launch-error" style="color:var(--danger);font-size:13px;display:none"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let currentMode = 'formulaire';
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('section-formulaire').style.display = mode === 'formulaire' ? 'block' : 'none';
+  document.getElementById('section-auto').style.display       = mode === 'auto'       ? 'block' : 'none';
+  document.getElementById('btn-formulaire').style.border = mode === 'formulaire' ? '1px solid var(--accent)' : '1px solid var(--border)';
+  document.getElementById('btn-formulaire').style.background = mode === 'formulaire' ? 'rgba(59,130,246,0.08)' : 'transparent';
+  document.getElementById('btn-auto').style.border = mode === 'auto' ? '1px solid var(--accent2)' : '1px solid var(--border)';
+  document.getElementById('btn-auto').style.background = mode === 'auto' ? 'rgba(6,182,212,0.08)' : 'transparent';
+}
+
+// Preview des codes HPO
+document.getElementById('hpos')?.addEventListener('input', function() {
+  const raw   = this.value;
+  const codes = raw.split(/[,\n;]/).map(s => s.trim()).filter(s => s.startsWith('HP:'));
+  const prev  = document.getElementById('hpo-preview');
+  const tags  = document.getElementById('hpo-tags');
+  if (codes.length > 0) {
+    prev.style.display = 'block';
+    tags.innerHTML = codes.map(c => `<span class="badge badge-purple">${c}</span>`).join('');
+  } else {
+    prev.style.display = 'none';
+  }
+});
+
+// URL params
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('mode') === 'auto') setMode('auto');
+
+function lancerAnalyse() {
+  const btn = document.getElementById('btn-lancer');
+  const err = document.getElementById('launch-error');
+  err.style.display = 'none';
+  btn.disabled = true;
+  btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Démarrage...';
+
+  const fd = new FormData();
+  fd.append('mode', currentMode);
+
+  if (currentMode === 'formulaire') {
+    fd.append('nom_patient',  document.getElementById('nom_patient').value || 'Patient');
+    fd.append('hpos',         document.getElementById('hpos').value);
+    fd.append('vcf_path',     document.getElementById('vcf_path').value);
+    fd.append('age',          document.getElementById('age').value);
+    fd.append('sex',          document.getElementById('sex').value);
+    fd.append('origine',      document.getElementById('origine').value);
+  } else {
+    fd.append('json_path', document.getElementById('json_path').value);
+    fd.append('vcf_path',  document.getElementById('vcf_path_auto').value);
+  }
+
+  fetch('/lancer-analyse', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) {
+        err.textContent = data.error;
+        err.style.display = 'block';
+        btn.disabled = false;
+        btn.innerHTML = '▶ Lancer l\'analyse';
+      } else {
+        window.location.href = `/analyse/${data.run_id}`;
+      }
+    })
+    .catch(e => {
+      err.textContent = 'Erreur réseau : ' + e;
+      err.style.display = 'block';
+      btn.disabled = false;
+    });
+}
+</script>
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+{% endblock %}

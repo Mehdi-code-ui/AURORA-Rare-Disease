@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Historique — AURORA{% endblock %}
+{% block content %}
+<div class="container">
+  <div style="margin-bottom:28px;padding-top:8px;display:flex;align-items:center;justify-content:space-between">
+    <div>
+      <a href="/" style="color:var(--text2);font-size:12px;text-decoration:none">← Dashboard</a>
+      <h1 style="font-size:20px;font-weight:600;margin-top:8px">Historique des analyses</h1>
+    </div>
+    <a href="/nouvelle-analyse" class="btn btn-primary">+ Nouvelle analyse</a>
+  </div>
+
+  <!-- Filtres -->
+  <div style="display:flex;gap:8px;margin-bottom:20px">
+    <input type="text" id="search" placeholder="Rechercher un patient, gène..." style="max-width:300px" oninput="filtrer()">
+    <select id="filter-status" onchange="filtrer()" style="width:auto;padding:10px 14px">
+      <option value="">Tous les statuts</option>
+      <option value="termine">Terminé</option>
+      <option value="en_cours">En cours</option>
+      <option value="erreur">Erreur</option>
+    </select>
+  </div>
+
+  <!-- Table -->
+  <div class="card">
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border)">
+          <th style="text-align:left;padding:10px 12px;color:var(--text2);font-weight:500">Statut</th>
+          <th style="text-align:left;padding:10px 12px;color:var(--text2);font-weight:500">Patient</th>
+          <th style="text-align:left;padding:10px 12px;color:var(--text2);font-weight:500">Gène</th>
+          <th style="text-align:left;padding:10px 12px;color:var(--text2);font-weight:500">Variant</th>
+          <th style="text-align:left;padding:10px 12px;color:var(--text2);font-weight:500">Confiance</th>
+          <th style="text-align:left;padding:10px 12px;color:var(--text2);font-weight:500">Date</th>
+          <th style="text-align:left;padding:10px 12px;color:var(--text2);font-weight:500">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="hist-body">
+        <tr><td colspan="7" style="padding:40px;text-align:center;color:var(--text2)">Chargement...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let allData = [];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+fetch('/api/historique').then(r=>r.json()).then(data => {
+  allData = data;
+  renderTable(data);
+});
+
+function statusBadge(s) {
+  if (s === 'termine')  return '<span class="badge badge-green">Terminé</span>';
+  if (s === 'en_cours') return '<span class="badge badge-amber">En cours</span>';
+  if (s === 'erreur')   return '<span class="badge badge-red">Erreur</span>';
+  return '<span class="badge badge-gray">'+s+'</span>';
+}
+
+function confBadge(c) {
+  if (!c && c !== 0) return '—';
+  const cls = c >= 80 ? 'badge-green' : c >= 60 ? 'badge-amber' : 'badge-red';
+  return `<span class="badge ${cls}">${c}%</span>`;
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('hist-body');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="padding:40px;text-align:center;color:var(--text2)">Aucune analyse.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(h => `
+    <tr style="border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.1s"
+        onmouseenter="this.style.background='rgba(255,255,255,0.02)'"
+        onmouseleave="this.style.background=''"
+        onclick="window.location='/analyse/${h.run_id}'">
+      <td style="padding:10px 12px">${statusBadge(h.status)}</td>
+      <td style="padding:10px 12px;font-weight:500">${esc(h.nom_patient) || '—'}</td>
+      <td style="padding:10px 12px">${h.gene ? `<span class="badge badge-blue">${esc(h.gene)}</span>` : '—'}</td>
+      <td style="padding:10px 12px;font-family:var(--mono);font-size:11px;color:var(--text2)">${esc(h.variant) || '—'}</td>
+      <td style="padding:10px 12px">${confBadge(h.confiance)}</td>
+      <td style="padding:10px 12px;color:var(--text2);font-size:11px">${h.created_at}</td>
+      <td style="padding:10px 12px">
+        <a href="/analyse/${h.run_id}" class="btn btn-ghost" style="padding:5px 12px;font-size:11px" onclick="event.stopPropagation()">Voir →</a>
+      </td>
+    </tr>`).join('');
+}
+
+function filtrer() {
+  const q  = document.getElementById('search').value.toLowerCase();
+  const st = document.getElementById('filter-status').value;
+  renderTable(allData.filter(h =>
+    (!q  || h.nom_patient?.toLowerCase().includes(q) || h.gene?.toLowerCase().includes(q) || h.run_id.includes(q)) &&
+    (!st || h.status === st)
+  ));
+}
+</script>
+{% endblock %}

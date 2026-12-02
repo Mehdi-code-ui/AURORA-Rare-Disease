@@ -1,0 +1,72 @@
+# Secrets
+.env
+
+# Donnees et resultats (publies sur Zenodo, pas dans le depot)
+resultats/
+resultats_flask/
+logs/
+donnees/
+*.log
+*.vcf
+PMID_*.json
+benchmark/*.csv
+benchmark/*.log
+benchmark/*.json
+benchmark/*.txt
+benchmark/*.gz
+benchmark/*.png
+benchmark/*.docx
+benchmark/*.tsv
+benchmark/vcfs/
+benchmark/patients/
+benchmark/hpo_files/
+benchmark/hpo_files_aimarrvel/
+benchmark/phenopackets_100/
+benchmark/analyse/
+phenopacket-store/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.egg-info/
+
+# Systeme
+.DS_Store
+Thumbs.db
+
+# Fichiers locaux et anciens scripts hors de la version publiee
+A
+T
+aws
+pip
+local
+'PREPARE_DATA
+test_*.py
+TEST CSV/
+freeze.txt
+pip_freeze_actuel.txt
+preparer_zenodo.py
+lancer.bat
+git.hash
+benchmarking.py
+Eliricalvcf_test_hg38.vcf
+outils/clinvar.py
+outils/gnomad.py
+outils/comparaison.py
+benchmark/generate_vcfs.py
+benchmark/analyse_csv.py
+benchmark/analyse_hallucinations.py
+benchmark/analyse_run2.py
+benchmark/identify_failed.py
+benchmark/merge_run1.py
+benchmark/mehdi.py
+benchmark/watchdog.sh
+benchmark/run_aimarrvel_batch*.sh
+benchmark/stats_final.py
+flask_agent/requirements.txt
+# Controle de developpement d'avant le gel (non distribue, voir MODIFICATIONS_APRES_GEL.md)
+verifier_versions.py
+
+verifier_termes.py

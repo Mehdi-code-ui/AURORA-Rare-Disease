@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% block title %}Analyse {{ run_id }} — AURORA{% endblock %}
+{% block content %}
+<div class="container">
+
+  <!-- Breadcrumb -->
+  <div style="margin-bottom:20px;padding-top:8px;display:flex;align-items:center;gap:8px">
+    <a href="/" style="color:var(--text2);font-size:12px;text-decoration:none">Dashboard</a>
+    <span style="color:var(--text2)">›</span>
+    <span style="font-family:var(--mono);font-size:12px;color:var(--text2)">{{ run_id }}</span>
+  </div>
+
+  <!-- En-tête statut -->
+  <div class="card" style="margin-bottom:20px" id="status-card">
+    <div style="display:flex;align-items:center;gap:16px">
+      <span class="status-dot running" id="status-dot"></span>
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:16px;margin-bottom:4px" id="status-title">Analyse en cours...</div>
+        <div style="color:var(--text2);font-size:12px;font-family:var(--mono)" id="etape-label">Initialisation du pipeline</div>
+      </div>
+      <div style="font-family:var(--mono);font-size:24px;color:var(--accent)" id="progress-pct">0%</div>
+    </div>
+    <div class="progress-bar" style="margin-top:16px">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <!-- Étapes visuelles -->
+    <div style="display:flex;justify-content:space-between;margin-top:12px" id="etapes-row">
+      {% for etape in ['HPO','Exomiser','LIRICAL','Littérature','AI-MARRVEL','LLM','SKE','Rapport'] %}
+      <div class="etape-step" id="step-{{ loop.index }}" style="text-align:center;flex:1">
+        <div style="width:28px;height:28px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);
+                    display:flex;align-items:center;justify-content:center;margin:0 auto 4px;font-size:10px;
+                    font-family:var(--mono);color:var(--text2);transition:all 0.3s" class="step-circle">
+          {{ loop.index }}
+        </div>
+        <div style="font-size:10px;color:var(--text2)">{{ etape }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Résultats (cachés jusqu'à fin) -->
+  <div id="results-section" style="display:none">
+
+    <!-- Variant causal principal -->
+    <div class="card" style="margin-bottom:20px;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.05)">
+      <div style="display:flex;align-items:center;gap:20px">
+        <div class="score-ring" id="score-ring" style="border:3px solid var(--success)">
+          <span id="score-pct" style="color:var(--success)">—</span>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px;font-family:var(--mono)">VARIANT RETENU PAR L'AGENT</div>
+          <div style="font-size:20px;font-weight:600;font-family:var(--mono);color:var(--success)" id="res-variant">—</div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap" id="res-badges"></div>
+          <div style="margin-top:8px;font-size:11px;color:var(--text2)">La confiance est l'estimation du LLM (non calibrée). Usage de recherche : à confirmer par un généticien clinicien.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn btn-success" id="btn-pdf" onclick="telechargerPDF()" style="display:none">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            Télécharger PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs résultats -->
+    <div class="tabs">
+      <div class="tab active" data-tab="tab-scores" onclick="switchTab('tab-scores')">Scores</div>
+      <div class="tab" data-tab="tab-analyse" onclick="switchTab('tab-analyse')">Analyse LLM</div>
+      <div class="tab" data-tab="tab-topk" onclick="switchTab('tab-topk')">Top-5 Exomiser</div>
+      <div class="tab" data-tab="tab-sources" onclick="switchTab('tab-sources')">Sources</div>
+    </div>
+
+    <!-- Tab Scores -->
+    <div class="tab-pane active" id="tab-scores">
+      <div class="grid-3" style="margin-bottom:16px">
+        <div class="card">
+          <div class="card-title">Exomiser (top-1) <span id="s-exo-gene" style="color:var(--text)"></span></div>
+          <div style="font-family:var(--mono);font-size:24px;font-weight:500;color:var(--accent)" id="s-exo">—</div>
+          <div style="color:var(--text2);font-size:11px;margin-top:4px">Score combiné / 1.0</div>
+          <hr>
+          <div style="font-size:12px;color:var(--text2)">ACMG (Exomiser) : <span id="s-acmg" style="color:var(--text)">—</span></div>
+          <div style="font-size:12px;color:var(--text2);margin-top:4px">Effet : <span id="s-effet" style="color:var(--text)">—</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">LIRICAL (candidat principal)</div>
+          <div style="font-family:var(--mono);font-size:24px;font-weight:500;color:var(--purple)" id="s-lirical">—</div>
+          <div style="color:var(--text2);font-size:11px;margin-top:4px">Probabilité P(D|H,V)</div>
+          <hr>
+          <div style="font-size:12px;color:var(--text2)">LR composite : <span id="s-lr" style="color:var(--text)">—</span></div>
+          <div style="font-size:12px;color:var(--text2);margin-top:4px">Maladie OMIM : <span id="s-disease" style="color:var(--text)">—</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">AI-MARRVEL (top-1) <span id="s-aim-gene" style="color:var(--text)"></span></div>
+          <div style="font-family:var(--mono);font-size:24px;font-weight:500;color:var(--accent2)" id="s-aim">—</div>
+          <div style="color:var(--text2);font-size:11px;margin-top:4px">Confiance AI-MARRVEL</div>
+          <hr>
+          <div style="font-size:12px;color:var(--text2)">Concordance avec Exomiser : <span id="s-concordance" style="color:var(--text)">—</span></div>
+          <div style="font-size:12px;color:var(--text2);margin-top:4px">Vérification SKE : <span id="s-ske" style="color:var(--text)">—</span></div>
+        </div>
+      </div>
+      <div class="card" id="avertissements-card" style="display:none;border-color:rgba(245,158,11,0.4)">
+        <div class="card-title">Avertissements</div>
+        <div id="avertissements" style="font-size:12px;color:var(--text2);line-height:1.7"></div>
+      </div>
+    </div>
+
+    <!-- Tab Analyse LLM -->
+    <div class="tab-pane" id="tab-analyse">
+      <div class="card">
+        <div class="card-title">Analyse du LLM <span id="llm-model" style="font-family:var(--mono);color:var(--text2)"></span></div>
+        <div id="analyse-llm" style="white-space:pre-wrap;font-size:13px;line-height:1.8;color:var(--text)">—</div>
+      </div>
+    </div>
+
+    <!-- Tab Top-5 -->
+    <div class="tab-pane" id="tab-topk">
+      <div class="card">
+        <div class="card-title">Top-5 des candidats (<span id="topk-source">Exomiser</span>) — la ligne surlignée est le variant retenu</div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px" id="topk-table">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border)">
+              <th style="text-align:left;padding:8px;color:var(--text2);font-weight:500">#</th>
+              <th style="text-align:left;padding:8px;color:var(--text2);font-weight:500">Variant</th>
+              <th style="text-align:left;padding:8px;color:var(--text2);font-weight:500">Gène</th>
+              <th style="text-align:left;padding:8px;color:var(--text2);font-weight:500">Score</th>
+              <th style="text-align:left;padding:8px;color:var(--text2);font-weight:500">ACMG</th>
+              <th style="text-align:left;padding:8px;color:var(--text2);font-weight:500">Effet</th>
+            </tr>
+          </thead>
+          <tbody id="topk-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab Sources -->
+    <div class="tab-pane" id="tab-sources">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">ClinVar</div>
+          <div style="font-family:var(--mono);font-size:28px;font-weight:500;color:var(--accent)" id="src-clinvar">—</div>
+          <div style="color:var(--text2);font-size:12px;margin-top:4px">variants P/LP connus pour ce gène</div>
+        </div>
+        <div class="card">
+          <div class="card-title">OMIM</div>
+          <div style="font-size:13px;color:var(--text)" id="src-omim">—</div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">PubMed — Articles récents</div>
+        <div id="src-pubmed">—</div>
+      </div>
+    </div>
+
+  </div><!-- /results-section -->
+
+  <!-- Section erreur -->
+  <div id="error-section" style="display:none">
+    <div class="card" style="border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.05)">
+      <div style="color:var(--danger);font-weight:600;margin-bottom:8px">❌ Erreur lors de l'analyse</div>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--text2)" id="error-msg"></div>
+      <a href="/nouvelle-analyse" class="btn btn-ghost" style="margin-top:16px">Nouvelle analyse</a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const RUN_ID = "{{ run_id }}";
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const court = a => { a = String(a ?? ''); return a.length > 15 ? a.slice(0, 10) + '…[' + a.length + 'bp]' : a; };
+let polling;
+
+function poll() {
+  fetch(`/api/status/${RUN_ID}`)
+    .then(r => r.json())
+    .then(data => {
+      updateProgress(data.progress, data.etape);
+      if (data.status === 'termine') {
+        clearInterval(polling);
+        afficherResultats(data.result);
+      } else if (data.status === 'erreur') {
+        clearInterval(polling);
+        afficherErreur(data.error);
+      }
+    });
+}
+
+function updateProgress(pct, etape) {
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent  = pct + '%';
+  document.getElementById('etape-label').textContent   = etape || '';
+  // Colorier les étapes
+  // Seuils de progression envoyes par main.py : HPO 10, Exomiser 20, LIRICAL 35,
+  // litterature 45, AI-MARRVEL 55, LLM 75, SKE 88, rapport 95, fin 100
+  const steps = [10,20,35,45,55,75,88,95,100];
+  steps.forEach((threshold, i) => {
+    const el = document.getElementById(`step-${i+1}`);
+    if (!el) return;
+    const circle = el.querySelector('.step-circle');
+    if (pct >= threshold && i < steps.length - 1 && pct >= steps[i+1]) {
+      circle.style.background = 'var(--success)';
+      circle.style.borderColor = 'var(--success)';
+      circle.style.color = 'white';
+      circle.innerHTML = '✓';
+    } else if (pct >= threshold) {
+      circle.style.background = 'rgba(59,130,246,0.2)';
+      circle.style.borderColor = 'var(--accent)';
+      circle.style.color = 'var(--accent)';
+    }
+  });
+}
+
+function acmgColor(acmg) {
+  if (!acmg) return 'badge-gray';
+  if (acmg.includes('PATHOGENIC') && !acmg.includes('LIKELY')) return 'badge-red';
+  if (acmg.includes('LIKELY_PATHOGENIC')) return 'badge-amber';
+  if (acmg.includes('BENIGN')) return 'badge-green';
+  return 'badge-gray';
+}
+
+function afficherResultats(r) {
+  document.getElementById('status-dot').className = 'status-dot done';
+  document.getElementById('status-title').textContent = 'Analyse terminée ✅';
+  document.getElementById('results-section').style.display = 'block';
+
+  // Score ring
+  const conf = r.confiance || 0;
+  const ring = document.getElementById('score-ring');
+  const col  = conf >= 80 ? 'var(--success)' : conf >= 60 ? 'var(--warning)' : 'var(--danger)';
+  ring.style.borderColor = col;
+  document.getElementById('score-pct').style.color = col;
+  document.getElementById('score-pct').textContent  = conf + '%';
+
+  // Variant principal
+  document.getElementById('res-variant').textContent = `${r.variant_causal}  |  Gène : ${r.gene_llm}`;
+  document.getElementById('res-badges').innerHTML = [
+    r.zygosite ? `<span class="badge badge-purple">Génotype (VCF) : ${esc(r.zygosite)}</span>` : '',
+    `<span class="badge ${acmgColor(r.acmg)}">ACMG : ${esc(r.acmg || '?')}</span>`,
+    `<span class="badge badge-blue">${esc(r.effet || '?')}</span>`,
+    r.rang_exomiser ? `<span class="badge badge-gray">Rang Exomiser : ${r.rang_exomiser}</span>` : '',
+    r.concordance === 'CONCORDANCE' ? '<span class="badge badge-green">Exomiser et AI-MARRVEL concordants</span>' : '',
+  ].join('');
+
+  // PDF
+  if (r.pdf_path) {
+    document.getElementById('btn-pdf').style.display = 'flex';
+  }
+
+  // Scores
+  const t1 = r.exomiser_top1;
+  document.getElementById('s-exo-gene').textContent = t1 ? t1.gene : '';
+  document.getElementById('s-exo').textContent = t1 ? Number(t1.combined_score).toFixed(4) : 'aucun résultat';
+  document.getElementById('s-acmg').textContent = t1 ? (t1.acmg || '—') : '—';
+  document.getElementById('s-effet').textContent = t1 ? (t1.variant_effect || '—') : '—';
+  document.getElementById('s-lirical').textContent = (r.lirical_prob ?? '—') + '%';
+  document.getElementById('s-lr').textContent = r.lirical_lr ? Number(r.lirical_lr).toLocaleString() : '—';
+  document.getElementById('s-disease').textContent = r.disease_id || '—';
+  const aim = r.ai_marrvel_top1 || {};
+  document.getElementById('s-aim-gene').textContent = aim.gene || '';
+  document.getElementById('s-aim').textContent = aim.confidence != null ? Number(aim.confidence).toFixed(1) + '%' : 'N/A';
+  document.getElementById('s-concordance').textContent = r.concordance || '—';
+  document.getElementById('s-ske').textContent = r.ske_tentatives
+    ? `${r.ske_tentatives} analyse(s) évaluée(s)` + (r.gene_avant_ske && r.gene_avant_ske !== r.gene_llm ? ` — gène modifié (${r.gene_avant_ske} → ${r.gene_llm})` : '')
+    : 'non appliquée';
+  const av = [];
+  (r.rapport_hpo || []).filter(h => h.statut !== 'accepte').forEach(h =>
+    av.push(`HPO ${esc(h.code_propose)} : ${esc(h.statut)} — ${esc(h.raison)}`));
+  (r.avertissements || []).forEach(e => av.push(`Pipeline : ${esc(e)}`));
+  (r.ske_alertes || []).forEach(a => av.push(`SKE : ${esc(a)}`));
+  if (av.length) {
+    document.getElementById('avertissements-card').style.display = 'block';
+    document.getElementById('avertissements').innerHTML = av.map(x => '• ' + x).join('<br>');
+  }
+  document.getElementById('llm-model').textContent = r.llm_model ? '— ' + r.llm_model : '';
+  document.getElementById('topk-source').textContent = r.source_candidat || 'Exomiser';
+
+  // Analyse LLM
+  document.getElementById('analyse-llm').textContent = r.analyse_llm || '—';
+
+  // Top-K
+  const tbody = document.getElementById('topk-body');
+  tbody.innerHTML = (r.top_k || []).map((v, i) => `
+    <tr style="border-bottom:1px solid var(--border);${(i+1)===r.rang_exomiser?'background:rgba(16,185,129,0.10)':''}">
+      <td style="padding:8px;font-family:var(--mono);color:var(--text2)">#${i+1}</td>
+      <td style="padding:8px;font-family:var(--mono);font-size:12px">chr${esc(v.chrom)}:${esc(v.pos)} ${esc(court(v.ref))}>${esc(court(v.alt))}</td>
+      <td style="padding:8px"><span class="badge badge-blue">${esc(v.gene)}</span></td>
+      <td style="padding:8px;font-family:var(--mono)">${esc(v.combined_score)}</td>
+      <td style="padding:8px"><span class="badge ${acmgColor(v.acmg)}">${esc(v.acmg||'?')}</span></td>
+      <td style="padding:8px;font-size:11px;color:var(--text2)">${esc(v.variant_effect||'?')}</td>
+    </tr>`).join('');
+
+  // Sources
+  document.getElementById('src-clinvar').textContent = r.clinvar_nb ?? '—';
+  document.getElementById('src-omim').textContent    = r.omim_titre || '—';
+  const pubmed = r.pubmed || [];
+  document.getElementById('src-pubmed').innerHTML = pubmed.length
+    ? pubmed.map(a => `
+      <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="font-size:12px;font-weight:500;margin-bottom:2px">${esc(a.titre) || '—'}</div>
+        <div style="font-size:11px;color:var(--text2);font-family:var(--mono)">PMID:${esc(a.pmid)} · ${esc(a.annee)}</div>
+      </div>`).join('')
+    : '<div style="color:var(--text2);font-size:13px">Aucun article trouvé.</div>';
+}
+
+function afficherErreur(msg) {
+  document.getElementById('status-dot').className = 'status-dot error';
+  document.getElementById('status-title').textContent = 'Erreur';
+  document.getElementById('error-section').style.display = 'block';
+  document.getElementById('error-msg').textContent = msg;
+}
+
+function telechargerPDF() {
+  window.open(`/telecharger-pdf/${RUN_ID}`, '_blank');
+}
+
+polling = setInterval(poll, 2000);
+poll();
+</script>
+{% endblock %}
